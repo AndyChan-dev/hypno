@@ -1,0 +1,2007 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>香港即時資訊 | 天氣・交通・精選新聞</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts: Noto Sans TC 與 Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --base-font-size: 16px;
+    }
+    html.font-large {
+      --base-font-size: 18.5px;
+    }
+    html {
+      font-size: var(--base-font-size);
+      scroll-behavior: smooth;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Noto Sans TC', 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    @keyframes sheetSlideUp {
+      from {
+        transform: translateY(100%);
+        opacity: 0.7;
+      }
+      to {
+        transform: translateY(0);
+        opacity: 1;
+      }
+    }
+    .animate-sheet-up {
+      animation: sheetSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes spinOnce {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-fast {
+      animation: spinOnce 0.7s linear infinite;
+    }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 antialiased">
+
+  <!-- 主容器 -->
+  <div id="app" class="min-h-screen max-w-2xl mx-auto bg-slate-50 dark:bg-slate-900 shadow-xl sm:border-x sm:border-slate-200/80 dark:sm:border-slate-800 pb-24 relative">
+
+    <!-- 1. 頂部即時資訊與控制列 (Header) -->
+    <header class="bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-lg">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-xs font-semibold tracking-wider uppercase text-blue-200">HK LIVE • 香港即時資訊</span>
+          </div>
+          <!-- 即時日期與星期 -->
+          <div id="hk-date" class="text-sm sm:text-base font-medium text-slate-200 mt-1">
+            載入日期中...
+          </div>
+          <!-- 每秒跳動的香港時間 -->
+          <div id="hk-clock" class="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-white mt-0.5">
+            --:--:--
+          </div>
+        </div>
+
+        <!-- 頂部快捷功能按鈕組 -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <button id="btn-refresh" type="button" data-action="refresh-all" aria-label="立即更新資訊"
+            class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-white border border-white/15 transition flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+            <svg id="refresh-icon" class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span class="hidden sm:inline pointer-events-none">更新</span>
+          </button>
+
+          <button id="btn-font" type="button" data-action="toggle-font" aria-label="切換字體大小"
+            class="px-2.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-white border border-white/15 transition text-xs font-bold cursor-pointer">
+            <span id="font-label" class="pointer-events-none">標準字</span>
+          </button>
+
+          <button id="btn-theme" type="button" data-action="toggle-theme" aria-label="切換深色或淺色模式"
+            class="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 text-white border border-white/15 transition cursor-pointer">
+            <svg id="icon-sun" class="w-4 h-4 hidden text-amber-300 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <svg id="icon-moon" class="w-4 h-4 text-blue-200 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 簡潔天氣膠囊卡片 -->
+      <div data-action="open-weather" role="button" tabindex="0" aria-label="查看香港天文台天氣詳情"
+        class="mt-4 bg-white/10 hover:bg-white/15 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 flex items-center justify-between gap-3 cursor-pointer transition">
+        <div class="flex items-center gap-3 min-w-0 pointer-events-none">
+          <div class="w-12 h-12 rounded-2xl bg-blue-500/25 border border-white/15 flex items-center justify-center shrink-0">
+            <span id="weather-emoji" class="text-2xl">🌤️</span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-baseline gap-2 flex-wrap">
+              <span id="weather-temp" class="text-2xl font-extrabold text-white">--°C</span>
+              <span id="weather-humidity" class="text-xs font-medium px-2 py-0.5 rounded-full bg-white/15 text-blue-100">
+                濕度 --%
+              </span>
+              <span id="weather-desc" class="text-sm font-medium text-slate-200 truncate">香港天文台實時天氣</span>
+            </div>
+            <div id="weather-warnings-bar" class="flex items-center gap-1.5 flex-wrap mt-1.5">
+              <span class="text-xs text-emerald-300 font-medium">正在檢查天氣警告...</span>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-weather-detail" type="button" data-action="open-weather"
+          class="shrink-0 px-3 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 active:scale-95 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+          天氣詳情
+        </button>
+      </div>
+
+      <!-- 數據更新時間與資料來源狀態條 -->
+      <div class="mt-2.5 flex items-center justify-between text-[11px] text-blue-200/80 px-1">
+        <span id="last-updated-text">正在同步最新官方數據...</span>
+        <span id="data-mode-badge" class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-medium">
+          即時連線中
+        </span>
+      </div>
+    </header>
+
+    <!-- 2. 即時突發港聞／特別交通情況橫幅 -->
+    <section aria-label="即時突發與特別交通消息" class="px-4 mt-4">
+      <div class="bg-amber-50 dark:bg-amber-950/40 border border-amber-300/80 dark:border-amber-700/60 rounded-2xl p-3.5 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-2 py-0.5 rounded-lg bg-red-600 text-white text-xs font-extrabold tracking-wide animate-pulse">
+              突發・交通
+            </span>
+            <h2 class="text-sm font-extrabold text-amber-950 dark:text-amber-200">
+              特別交通及突發快訊
+            </h2>
+            <span id="traffic-count-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-200/80 dark:bg-amber-800/70 text-amber-900 dark:text-amber-100">
+              0
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-refresh-traffic" type="button" data-action="refresh-traffic" aria-label="立即更新特別交通及突發快訊"
+              class="p-1.5 rounded-xl bg-amber-200/70 hover:bg-amber-300/80 dark:bg-amber-800/60 dark:hover:bg-amber-700/60 text-amber-950 dark:text-amber-100 transition active:scale-95 cursor-pointer"
+              title="立即更新交通及突發快訊">
+              <svg id="traffic-refresh-icon" class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+            </button>
+            <button id="btn-toggle-traffic" type="button" data-action="toggle-traffic"
+              class="px-2.5 py-1.5 rounded-xl bg-amber-200/70 hover:bg-amber-300/80 dark:bg-amber-800/60 dark:hover:bg-amber-700/60 text-amber-950 dark:text-amber-100 text-xs font-bold transition active:scale-95 cursor-pointer">
+              展開全部
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 mb-2.5 px-0.5">
+          <span id="traffic-sync-badge" class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-200/60 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200">
+            ⏳ 正在連線同步運輸署及港台突發快訊...
+          </span>
+          <span class="text-[10px] text-amber-800/75 dark:text-amber-300/75">每 3 分鐘自動更新</span>
+        </div>
+
+        <div id="traffic-list" class="space-y-2">
+          <div class="text-xs text-amber-800 dark:text-amber-300 py-2">正在載入香港運輸署特別交通消息及突發快訊...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 新聞分類導覽列 -->
+    <nav aria-label="新聞分類導覽" class="sticky top-0 z-30 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 mt-4">
+      <div class="grid grid-cols-4 gap-1.5" role="tablist">
+        <button type="button" role="tab" data-action="switch-tab" data-tab="all" aria-selected="true"
+          class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition active:scale-95 bg-blue-600 text-white shadow-sm cursor-pointer">
+          全部概覽
+        </button>
+        <button type="button" role="tab" data-action="switch-tab" data-tab="local" aria-selected="false"
+          class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300/70 cursor-pointer">
+          港聞 (10)
+        </button>
+        <button type="button" role="tab" data-action="switch-tab" data-tab="ent" aria-selected="false"
+          class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300/70 cursor-pointer">
+          娛樂 (8)
+        </button>
+        <button type="button" role="tab" data-action="switch-tab" data-tab="finance" aria-selected="false"
+          class="tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300/70 cursor-pointer">
+          財經 (5)
+        </button>
+      </div>
+    </nav>
+
+    <!-- 4. 每日精選新聞區塊 -->
+    <main id="news-container" class="px-4 pt-4 space-y-8">
+      <!-- 港聞區塊 (10則) -->
+      <section id="section-local" data-category-section="local" class="space-y-3">
+        <div class="flex items-center justify-between border-l-4 border-blue-600 pl-3">
+          <div>
+            <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+              焦點港聞
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">
+                TOP 10 重要性排序
+              </span>
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">綜合跨媒體報道熱度、突發性與民生影響評分</p>
+          </div>
+        </div>
+        <div id="list-local" class="space-y-3"></div>
+      </section>
+
+      <!-- 娛樂區塊 (8則) -->
+      <section id="section-ent" data-category-section="ent" class="space-y-3">
+        <div class="flex items-center justify-between border-l-4 border-fuchsia-600 pl-3">
+          <div>
+            <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+              娛樂熱話
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-fuchsia-100 dark:bg-fuchsia-900/60 text-fuchsia-700 dark:text-fuchsia-300">
+                TOP 8 重要性排序
+              </span>
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">本地及亞洲影視樂壇盛事、藝人動態精選</p>
+          </div>
+        </div>
+        <div id="list-ent" class="space-y-3"></div>
+      </section>
+
+      <!-- 財經區塊 (5則) -->
+      <section id="section-finance" data-category-section="finance" class="space-y-3">
+        <div class="flex items-center justify-between border-l-4 border-emerald-600 pl-3">
+          <div>
+            <h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+              財經要聞
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300">
+                TOP 5 重要性排序
+              </span>
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">港股恒指走勢、央行利率政策及重點企業消息</p>
+          </div>
+        </div>
+        <div id="list-finance" class="space-y-3"></div>
+      </section>
+    </main>
+
+    <!-- 頁尾說明 -->
+    <footer class="px-4 mt-10 pt-6 border-t border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400 space-y-1">
+      <p class="font-semibold text-slate-600 dark:text-slate-300">香港即時資訊單頁版 • 專為手機單手瀏覽設計</p>
+      <p>天氣數據：香港天文台開放數據 | 交通消息：香港運輸署開放數據</p>
+      <p>新聞來源：香港電台 (RTHK)、明報即時新聞、Yahoo 香港新聞</p>
+    </footer>
+
+    <!-- 回到頂部懸浮按鈕 -->
+    <button id="btn-scroll-top" type="button" data-action="scroll-top" aria-label="回到頂部"
+      class="fixed bottom-20 right-4 z-30 w-12 h-12 rounded-2xl bg-slate-900/90 dark:bg-blue-600 text-white shadow-lg border border-white/15 flex items-center justify-center opacity-0 pointer-events-none transition-all duration-200 active:scale-90 cursor-pointer">
+      <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
+      </svg>
+    </button>
+
+    <!-- 底部單手快速導覽列 -->
+    <div class="fixed bottom-0 left-0 right-0 z-30 max-w-2xl mx-auto bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-around shadow-lg">
+      <button type="button" data-action="bottom-nav" data-target="top"
+        class="bottom-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition cursor-pointer">
+        <span class="text-base pointer-events-none">🌤️</span>
+        <span class="text-[11px] font-bold mt-0.5 pointer-events-none">天氣交通</span>
+      </button>
+      <button type="button" data-action="bottom-nav" data-target="local"
+        class="bottom-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition cursor-pointer">
+        <span class="text-base pointer-events-none">📰</span>
+        <span class="text-[11px] font-bold mt-0.5 pointer-events-none">港聞(10)</span>
+      </button>
+      <button type="button" data-action="bottom-nav" data-target="ent"
+        class="bottom-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition cursor-pointer">
+        <span class="text-base pointer-events-none">🎬</span>
+        <span class="text-[11px] font-bold mt-0.5 pointer-events-none">娛樂(8)</span>
+      </button>
+      <button type="button" data-action="bottom-nav" data-target="finance"
+        class="bottom-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition cursor-pointer">
+        <span class="text-base pointer-events-none">📈</span>
+        <span class="text-[11px] font-bold mt-0.5 pointer-events-none">財經(5)</span>
+      </button>
+    </div>
+
+    <!-- 5A. 新聞／突發詳情底部抽屜彈窗 -->
+    <div id="detail-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div id="detail-backdrop" data-action="close-detail" class="fixed inset-0 bg-slate-950/65 backdrop-blur-xs transition-opacity cursor-pointer"></div>
+
+      <div class="fixed inset-x-0 bottom-0 max-w-2xl mx-auto bg-white dark:bg-slate-900 rounded-t-3xl shadow-2xl border-t border-slate-200 dark:border-slate-700 max-h-[88vh] flex flex-col animate-sheet-up">
+        <div class="flex items-center justify-between px-5 pt-3 pb-2 border-b border-slate-100 dark:border-slate-800 shrink-0">
+          <div class="flex items-center gap-2">
+            <span id="modal-category-badge" class="px-2.5 py-0.5 rounded-lg text-xs font-extrabold bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200">
+              港聞
+            </span>
+            <span id="modal-rank-badge" class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+              TOP 1
+            </span>
+          </div>
+          <button id="btn-close-detail" type="button" data-action="close-detail" aria-label="關閉詳情視窗"
+            class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95 cursor-pointer">
+            <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="px-5 py-4 overflow-y-auto space-y-4">
+          <h3 id="modal-title" class="text-xl font-black leading-snug text-slate-900 dark:text-white">
+            新聞標題
+          </h3>
+
+          <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <span id="modal-source" class="font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg">
+              來源媒體
+            </span>
+            <span id="modal-time">發布時間</span>
+          </div>
+
+          <div id="modal-score-box" class="bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/60 rounded-2xl p-3">
+            <div class="text-xs font-extrabold text-blue-900 dark:text-blue-200 mb-1">
+              📊 重要性評分依據（綜合指數：<span id="modal-score-num">95</span> 分）
+            </div>
+            <div id="modal-score-reasons" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="text-base leading-relaxed text-slate-700 dark:text-slate-200 whitespace-pre-line" id="modal-content">
+            新聞詳細內容...
+          </div>
+        </div>
+
+        <div class="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/95 shrink-0 space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-copy-news" type="button" data-action="copy-news"
+              class="py-2.5 px-3 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer">
+              <span class="pointer-events-none">📋</span>
+              <span id="copy-btn-text" class="pointer-events-none">複製摘要</span>
+            </button>
+            <a id="btn-ext-link" href="#" target="_blank" rel="noopener noreferrer"
+              class="py-2.5 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer">
+              <span>前往原文</span>
+              <span>↗</span>
+            </a>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-prev-news" type="button" data-action="prev-news"
+              class="py-2.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition active:scale-95 cursor-pointer">
+              ← 上一則
+            </button>
+            <button id="btn-next-news" type="button" data-action="next-news"
+              class="py-2.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition active:scale-95 cursor-pointer">
+              下一則 →
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5B. 天氣詳情底部抽屜彈窗 -->
+    <div id="weather-modal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-labelledby="weather-modal-title">
+      <div id="weather-backdrop" data-action="close-weather" class="fixed inset-0 bg-slate-950/65 backdrop-blur-xs cursor-pointer"></div>
+      <div class="fixed inset-x-0 bottom-0 max-w-2xl mx-auto bg-white dark:bg-slate-900 rounded-t-3xl shadow-2xl border-t border-slate-200 dark:border-slate-700 max-h-[85vh] flex flex-col animate-sheet-up">
+        <div class="flex items-center justify-between px-5 pt-4 pb-3 border-b border-slate-100 dark:border-slate-800 shrink-0">
+          <h3 id="weather-modal-title" class="text-lg font-black text-slate-900 dark:text-white">
+            香港天文台實時天氣及分區氣溫
+          </h3>
+          <button id="btn-weather-close" type="button" data-action="close-weather" aria-label="關閉天氣詳情"
+            class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95 cursor-pointer">
+            <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="p-5 overflow-y-auto space-y-4">
+          <div>
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">生效中天氣警告</h4>
+            <div id="weather-modal-warnings" class="space-y-2"></div>
+          </div>
+
+          <div id="weather-modal-extra" class="grid grid-cols-2 gap-2.5"></div>
+
+          <div>
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">各區實時氣溫 (°C)</h4>
+            <div id="weather-modal-stations" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 輕量浮動提示 -->
+    <div id="toast-box" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+      <div id="toast-message" class="px-4 py-2.5 rounded-2xl bg-slate-900/95 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-xl border border-white/10">
+        提示訊息
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /**
+     * 香港即時資訊單頁手機 Web App 核心邏輯（極致穩定版）
+     * 1. 立即啟動香港時區 (Asia/Hong_Kong) 每秒時鐘與日期
+     * 2. 零重複宣告、安全儲存包裝器、超時保護與備援無縫降級
+     */
+
+    // ==========================================
+    // 1. 立即啟動香港即時時鐘與日期（不依賴任何外部請求）
+    // ==========================================
+    function updateHKClock() {
+      try {
+        const now = new Date();
+        const dateEl = document.getElementById('hk-date');
+        const clockEl = document.getElementById('hk-clock');
+
+        const hkParts = new Intl.DateTimeFormat('zh-Hant-HK', {
+          timeZone: 'Asia/Hong_Kong',
+          year: 'numeric',
+          month: 'numeric',
+          day: 'numeric',
+          weekday: 'long',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false
+        }).formatToParts(now);
+
+        const partMap = {};
+        hkParts.forEach((p) => {
+          partMap[p.type] = p.value;
+        });
+
+        const year = partMap.year || now.getFullYear();
+        const month = partMap.month || (now.getMonth() + 1);
+        const day = partMap.day || now.getDate();
+        const weekday = partMap.weekday || '';
+        const hour = String(partMap.hour || now.getHours()).padStart(2, '0');
+        const minute = String(partMap.minute || now.getMinutes()).padStart(2, '0');
+        const second = String(partMap.second || now.getSeconds()).padStart(2, '0');
+
+        if (dateEl) {
+          dateEl.textContent = `${year}年${month}月${day}日 ${weekday}`;
+        }
+        if (clockEl) {
+          clockEl.textContent = `${hour}:${minute}:${second}`;
+        }
+      } catch (e) {
+        const fallbackNow = new Date();
+        const clockEl = document.getElementById('hk-clock');
+        if (clockEl) {
+          clockEl.textContent = fallbackNow.toTimeString().slice(0, 8);
+        }
+      }
+    }
+
+    // 第一時間執行一次並啟動每秒排程
+    updateHKClock();
+    setInterval(updateHKClock, 1000);
+
+    // ==========================================
+    // 2. 沙盒安全儲存包裝器 (safeStorage) 與全域常數
+    // ==========================================
+    const memoryStorage = {};
+    const safeStorage = {
+      getItem(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (e) {
+          return Object.prototype.hasOwnProperty.call(memoryStorage, key) ? memoryStorage[key] : null;
+        }
+      },
+      setItem(key, val) {
+        memoryStorage[key] = String(val);
+        try {
+          window.localStorage.setItem(key, String(val));
+        } catch (e) {
+          // 受限環境自動降級至記憶體儲存
+        }
+      }
+    };
+
+    const STORAGE_KEYS = {
+      THEME: 'hk_live_theme_v4',
+      FONT_LARGE: 'hk_live_font_large_v4',
+      CACHE_WEATHER: 'hk_live_cache_weather_v4',
+      CACHE_TRAFFIC: 'hk_live_cache_traffic_v4',
+      CACHE_NEWS: 'hk_live_cache_news_v4'
+    };
+
+    const API_ENDPOINTS = {
+      HKO_RHRREAD: 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc',
+      HKO_WARNSUM: 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warnsum&lang=tc',
+      TD_TRAFFIC_XML: 'https://resource.data.one.gov.hk/td/tc/specialtrafficnews.xml',
+      RTHK_LOCAL_RSS: 'https://rthk.hk/rthk/news/rss/c_expressnews_clocal.xml',
+      RSS2JSON: 'https://api.rss2json.com/v1/api.json?rss_url=',
+      ALLORIGINS_RAW: 'https://api.allorigins.win/raw?url=',
+      CORSPROXY_IO: 'https://corsproxy.io/?'
+    };
+
+    const RSS_FEEDS = {
+      local: [
+        { source: '香港電台 RTHK', url: 'https://rthk.hk/rthk/news/rss/c_expressnews_clocal.xml' },
+        { source: '明報即時新聞', url: 'https://news.mingpao.com/rss/ins/s00001.xml' },
+        { source: 'Yahoo 香港新聞', url: 'https://hk.news.yahoo.com/rss/hong-kong' }
+      ],
+      ent: [
+        { source: '明報即時娛樂', url: 'https://news.mingpao.com/rss/ins/s00007.xml' },
+        { source: 'Yahoo 香港娛樂', url: 'https://hk.news.yahoo.com/rss/entertainment' }
+      ],
+      finance: [
+        { source: '香港電台財經', url: 'https://rthk.hk/rthk/news/rss/c_expressnews_cfinance.xml' },
+        { source: '明報即時經濟', url: 'https://news.mingpao.com/rss/ins/s00004.xml' },
+        { source: 'Yahoo 香港財經', url: 'https://hk.news.yahoo.com/rss/business' }
+      ]
+    };
+
+    // 應用程式全域狀態
+    const state = {
+      isDark: false,
+      isLargeFont: false,
+      activeTab: 'all',
+      trafficExpanded: false,
+      trafficSyncInfo: {
+        isLive: false,
+        sourceLabel: '初始化中',
+        updatedAt: null
+      },
+      weatherData: null,
+      trafficItems: [],
+      news: {
+        local: [],
+        ent: [],
+        finance: []
+      },
+      modalList: [],
+      modalIndex: -1,
+      isLoading: false,
+      isTrafficLoading: false
+    };
+
+    // ==========================================
+    // 3. 安全文字與時間工具函式
+    // ==========================================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function stripHtml(html) {
+      if (!html) return '';
+      try {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = String(html);
+        return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+      } catch (e) {
+        return String(html).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+    }
+
+    function formatRelativeTime(dateInput) {
+      const target = new Date(dateInput).getTime();
+      if (isNaN(target)) return '剛剛';
+      const diffSec = Math.max(0, Math.floor((Date.now() - target) / 1000));
+      if (diffSec < 60) return '剛剛';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return `${diffMin} 分鐘前`;
+      const diffHour = Math.floor(diffMin / 60);
+      if (diffHour < 24) return `${diffHour} 小時前`;
+      const diffDay = Math.floor(diffHour / 24);
+      return `${diffDay} 日前`;
+    }
+
+    function formatExactHKTime(dateInput) {
+      try {
+        const d = new Date(dateInput);
+        if (isNaN(d.getTime())) return '即時更新';
+        const parts = new Intl.DateTimeFormat('zh-Hant-HK', {
+          timeZone: 'Asia/Hong_Kong',
+          month: 'numeric',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        }).formatToParts(d);
+        const m = {};
+        parts.forEach((p) => { m[p.type] = p.value; });
+        return `${m.month}月${m.day}日 ${String(m.hour).padStart(2, '0')}:${String(m.minute).padStart(2, '0')}`;
+      } catch (e) {
+        return '即時更新';
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const msgEl = document.getElementById('toast-message');
+      if (!box || !msgEl) return;
+      msgEl.textContent = msg;
+      box.classList.remove('opacity-0');
+      box.classList.add('opacity-100');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.remove('opacity-100');
+        box.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    // ==========================================
+    // 4. 內建高擬真備援資料（10 港聞 / 8 娛樂 / 5 財經 / 特別交通）
+    // ==========================================
+    function getFallbackData() {
+      const now = Date.now();
+      const minsAgo = (m) => new Date(now - m * 60 * 1000).toISOString();
+
+      return {
+        weather: {
+          temp: 19,
+          humidity: 66,
+          iconId: 51,
+          desc: '天晴乾燥',
+          emoji: '🌤️',
+          uvIndex: '4（中等）',
+          updateTime: minsAgo(4),
+          stations: [
+            { place: '香港天文台', value: 19 },
+            { place: '赤鱲角', value: 20 },
+            { place: '沙田', value: 18 },
+            { place: '屯門', value: 19 },
+            { place: '流浮山', value: 18 },
+            { place: '將軍澳', value: 18 },
+            { place: '元朗公園', value: 18 },
+            { place: '黃竹坑', value: 20 },
+            { place: '大埔', value: 18 }
+          ],
+          warnings: [
+            { name: '火災危險警告', code: 'WFIREY', actionCode: 'ISSUE', type: '黃色火災危險警告', issueTime: minsAgo(85) }
+          ]
+        },
+        traffic: [
+          {
+            id: 'tr-1',
+            category: '特別交通',
+            isCleared: false,
+            isBreaking: false,
+            title: '【特別交通消息】紅磡海底隧道九龍入口車多擠塞',
+            summary: '因早前有壞車阻路（現已拖走），紅磡海底隧道往香港島方向九龍入口一帶仍然車多擠塞，龍尾已到公主道近愛民邨，駕駛人士請考慮改用東區海底隧道或西區海底隧道。',
+            source: '香港運輸署',
+            pubDate: minsAgo(5),
+            link: 'https://www.td.gov.hk/tc/special_news/spnews.htm',
+            score: 98,
+            reasons: ['運輸署官方通報', '主要過海幹道受阻', '即時更新']
+          },
+          {
+            id: 'tr-2',
+            category: '特別交通',
+            isCleared: false,
+            isBreaking: false,
+            title: '【特別交通消息】屯門公路往九龍方向近深井有交通意外',
+            summary: '因交通意外，屯門公路往九龍方向近深井的部分行車線現已封閉。駕駛人士只可使用餘下行車線行車，上址交通擠塞，九巴多條途經路線或有延誤。',
+            source: '香港運輸署',
+            pubDate: minsAgo(13),
+            link: 'https://www.td.gov.hk/tc/special_news/spnews.htm',
+            score: 95,
+            reasons: ['運輸署官方通報', '行車線封閉', '新界西主要幹道']
+          },
+          {
+            id: 'tr-3',
+            category: '特別交通',
+            isCleared: true,
+            isBreaking: false,
+            title: '【已解封】告士打道往中環方向近灣仔交匯處慢線重開',
+            summary: '較早前因緊急路面維修而封閉的告士打道往中環方向近灣仔交匯處的慢線現已解封，車龍有待消散。',
+            source: '香港運輸署',
+            pubDate: minsAgo(26),
+            link: 'https://www.td.gov.hk/tc/special_news/spnews.htm',
+            score: 82,
+            reasons: ['運輸署官方通報', '港島主幹道恢復']
+          }
+        ],
+        local: [
+          {
+            title: '政府公布新一階段智慧出行與跨境口岸通關便利措施 下月起增設智能檢查通道',
+            summary: '特區政府今日公布新一階段口岸通關優化方案，將於羅湖、落馬洲支線及港珠澳大橋口岸增設共40條新一代非觸式智能檢查通道，預計繁忙時段平均過關時間可縮短約三成，進一步便利粵港澳大灣區人員往來。',
+            source: '香港電台 RTHK',
+            pubDate: minsAgo(12),
+            link: 'https://news.rthk.hk/rthk/ch/'
+          },
+          {
+            title: '醫管局加強冬季服務高峰期急症室分流 增設夜間普通科門診名額',
+            summary: '因應冬季呼吸道感染個案上升，醫院管理局宣布啟動服務高峰期應變措施，公立醫院急症室將加強分流支援，並於週末及公眾假期額外增加超過1,500個普通科門診籌額，減輕前線醫護壓力。',
+            source: '明報即時新聞',
+            pubDate: minsAgo(22),
+            link: 'https://news.mingpao.com/'
+          },
+          {
+            title: '啟德體育園下月舉行大型國際七人欖球測試賽 運輸署擬設多條特別散場巴士線',
+            summary: '啟德體育園主場館下月將迎來逾四萬名觀眾的大型體育測試賽。當局聯同港鐵及專營巴士公司制定散場疏導方案，包括加密屯馬綫班次及開辦10條直達港九新界各區的特別巴士路線。',
+            source: 'Yahoo 香港新聞',
+            pubDate: minsAgo(35),
+            link: 'https://hk.news.yahoo.com/'
+          },
+          {
+            title: '警方全港展開打擊科技罪案及網上投資騙案行動 拘捕38人涉款逾億元',
+            summary: '警方網絡安全及科技罪案調查科聯同各總區過去一週展開代號「破網」執法行動，偵破多宗假冒知名財經分析師的網上投資騙案，拘捕38名骨幹及傀儡戶口持有人，涉及受害人損失總額超過1.2億港元。',
+            source: '香港電台 RTHK',
+            pubDate: minsAgo(48),
+            link: 'https://news.rthk.hk/rthk/ch/'
+          },
+          {
+            title: '天文台指東北季候風持續影響華南沿岸 週末早晚清涼市區最低約15度',
+            summary: '香港天文台表示，受乾燥的東北季候風持續影響，未來兩三日廣東沿岸天色普遍晴朗，日夜溫差較大。預計週末期間市區最低氣溫將降至15度左右，新界部分地區再低兩三度，提醒市民注意保暖及防火。',
+            source: '明報即時新聞',
+            pubDate: minsAgo(64),
+            link: 'https://news.mingpao.com/'
+          },
+          {
+            title: '房委會新一期居屋接獲超額認購逾18倍 預計明年首季進行攪珠',
+            summary: '房屋委員會公布新一期居屋銷售計劃初步統計，截至昨晚累計接獲超過14萬份申請表，超額認購逾18倍，當中白表一人申請者佔比顯著。房委會預計明年第一季進行公開攪珠以決定揀樓次序。',
+            source: 'Yahoo 香港新聞',
+            pubDate: minsAgo(80),
+            link: 'https://hk.news.yahoo.com/'
+          },
+          {
+            title: '海關在機場偵破大型跨國販運危險藥物案 檢獲市值約4,500萬元懷疑可卡因',
+            summary: '香港海關人員日前在香港國際機場查驗一批由南美抵港的空運貨物時，在大型工業機器零件暗格內檢獲約42公斤懷疑可卡因，估計市值約4,500萬港元，案件仍在深入追查中。',
+            source: '香港電台 RTHK',
+            pubDate: minsAgo(95),
+            link: 'https://news.rthk.hk/rthk/ch/'
+          },
+          {
+            title: '消委會測試市面25款家用空氣清新機 發現部分型號除甲醛效能差異顯著',
+            summary: '消費者委員會測試市面25款熱門空氣清新機，發現各樣本在去除香煙煙霧及花粉表現普遍理想，但去除甲醛速度最多相差逾4倍，部分機型在最大風速運作時噪音亦較高，建議消費者按房間面積選購。',
+            source: '明報即時新聞',
+            pubDate: minsAgo(115),
+            link: 'https://news.mingpao.com/'
+          },
+          {
+            title: '港鐵宣布本月起逢週五及週六晚間延長機場快綫尾班車服務時間',
+            summary: '為配合聖誕及新年旅遊旺季出入境人潮，港鐵公司宣布本月起逢星期五及星期六延長機場快綫由機場開往香港站方向的尾班車時間，方便深夜抵港旅客接駁市區交通。',
+            source: 'Yahoo 香港新聞',
+            pubDate: minsAgo(135),
+            link: 'https://hk.news.yahoo.com/'
+          },
+          {
+            title: '西九文化區冬日海濱市集本週末開幕 設巨型聖誕樹及無人機光影匯演',
+            summary: '西九文化區藝術公園海濱草坪本週末起舉辦大型冬日節慶市集，現場除設有超過20米高的戶外聖誕樹及特色美食攤位外，指定晚上更會舉行維港無人機光影匯演，預計吸引大批市民及旅客到場打卡。',
+            source: '香港電台 RTHK',
+            pubDate: minsAgo(160),
+            link: 'https://news.rthk.hk/rthk/ch/'
+          }
+        ],
+        ent: [
+          {
+            title: '香港電影金像獎公布新一屆評選時間表 增設「最佳新晉剪接」鼓勵幕後人才',
+            summary: '香港電影金像獎協會今日公布新一屆頒獎典禮籌備進展，確定於明年四月在文化中心舉行，並宣布增設表揚新晉剪接師的特別獎項，同時公布過去一年合資格參選的港產片名單共計46部。',
+            source: '明報即時娛樂',
+            pubDate: minsAgo(18),
+            link: 'https://news.mingpao.com/'
+          },
+          {
+            title: '紅館跨年演唱會門票公開發售兩小時火速售罄 主辦方宣布加開兩場應市',
+            summary: '樂壇天王紅館跨年個人演唱會今早10時公開發售，開售僅兩小時所有場次門票即告全數售罄。主辦單位下午隨即宣布於明年一月初加開兩場，並承諾預留更多門票作公開發售以打擊黃牛。',
+            source: 'Yahoo 香港娛樂',
+            pubDate: minsAgo(32),
+            link: 'https://hk.news.yahoo.com/'
+          },
+          {
+            title: '年度重頭警匪動作港產片首映禮星光熠熠 導演透露籌備三年實景拍攝爆破場面',
+            summary: '雲集多位影帝級人馬主演的年度警匪動作鉅製昨晚舉行盛大首映禮，監製與導演分享為追求真實感，劇組獲批准於中環及油麻地實景封街拍攝飛車追逐與爆破鏡頭，獲現場影評人一致好評。',
+            source: '明報即時娛樂',
+            pubDate: minsAgo(55),
+            link: 'https://news.mingpao.com/'
+          },
+          {
+            title: '本地人氣女團宣布明年啟動亞洲巡迴演出 首站落實香港並推出全新粵語概念專輯',
+            summary: '本地人氣女子組合舉行記者會，正式宣布明年春季展開首個亞洲巡迴演唱會，首站將於香港揭幕，隨後前往台北、東京及新加坡演出，成員透露全新粵語概念專輯已完成錄音。',
+            source: 'Yahoo 香港娛樂',
+            pubDate: minsAgo(75),
+            link: 'https://hk.news.yahoo.com/'
+          },
+          {
+            title: '亞洲電影大獎公布評審團主席名單 國際知名導演來港出席大師班交流',
+            summary: '亞洲電影大獎學院宣布新一屆評審團陣容，邀得國際知名導演擔任評審團主席，屆時將親臨香港出席大師班及公開放映座談會，與本地年輕電影人深入探討亞洲電影的跨文化敘事。',
+            source: '明報即時娛樂',
+            pubDate: minsAgo(105),
+            link: 'https://news.mingpao.com/'
+          },
+          {
+            title: '電視台台慶劇大結局收視創全年新高 劇組舉行慶功宴宣布開拍外傳電影版',
+            summary: '無綫台慶重頭劇集昨晚播出兩小時大結局，跨平台直播最高收視錄得28.4點，成為本年度收視冠軍劇集。監製於慶功宴上驚喜宣布已落實開拍原班人馬電影版，預計明年中開機。',
+            source: 'Yahoo 香港娛樂',
+            pubDate: minsAgo(140),
+            link: 'https://hk.news.yahoo.com/'
+          },
+          {
+            title: '經典港產修復電影節下月開幕 4K數碼修復版《花樣年華》及多部武俠經典重登大銀幕',
+            summary: '香港電影資料館聯同多家片商舉辦「光影重塑」經典港片修復節，精選12部80至2000年代代表作以4K高畫質重現大銀幕，門票將於本週五起於城市售票網公開發售。',
+            source: '明報即時娛樂',
+            pubDate: minsAgo(180),
+            link: 'https://news.mingpao.com/'
+          },
+          {
+            title: '知名唱作歌手出席慈善音樂會籌款 呼籲公眾關注基層兒童音樂教育',
+            summary: '多位本地實力派唱作歌手昨晚齊聚伊利沙伯體育館參與慈善音樂會，全晚演出不收分文，成功為基層兒童音樂教育基金籌得逾380萬港元善款，現場氣氛溫馨感人。',
+            source: 'Yahoo 香港娛樂',
+            pubDate: minsAgo(210),
+            link: 'https://hk.news.yahoo.com/'
+          }
+        ],
+        finance: [
+          {
+            title: '恒生指數半日升逾260點重上兩萬點關口 科技及內險股領漲大市成交活躍',
+            summary: '港股今日表現向好，恒生指數高開後升幅擴大，半日收報20,185點，上升268點或1.35%，大市半日成交額達980億港元。大型科網股及中資金融股成為升市火車頭，北水南向淨流入逾45億元。',
+            source: '香港電台財經',
+            pubDate: minsAgo(10),
+            link: 'https://news.rthk.hk/rthk/ch/'
+          },
+          {
+            title: '金管局維持基本利率不變 總裁指港元拆息保持平穩銀行體系流動性充裕',
+            summary: '因應美國聯儲局最新議息決定，香港金融管理局宣布維持基本利率不變。金管局表示港元匯率持續在強方區間平穩運行，銀行體系總結餘及流動性高度充裕，提醒市民置業及借貸時仍需審慎管理利率風險。',
+            source: '明報即時經濟',
+            pubDate: minsAgo(25),
+            link: 'https://news.mingpao.com/'
+          },
+          {
+            title: '港交所優化新股上市審批流程 加快大型特專科技及中概股回流上市效率',
+            summary: '香港交易所與證監會聯合公布進一步優化新股上市申請審批時間表，針對符合市值門檻的合資格A股公司及特專科技企業提供更明確的監管回應期限，市場預計明年首季新股集資額將顯著回升。',
+            source: 'Yahoo 香港財經',
+            pubDate: minsAgo(45),
+            link: 'https://hk.news.yahoo.com/'
+          },
+          {
+            title: '國際金價受避險需求帶動再創階段新高 本港金行飾金賣出價跟隨上調',
+            summary: '受環球央行持續增持黃金及地緣局勢影響，現貨金價於亞洲時段穩守每盎司2,720美元上方。本港多家大型珠寶金行今日相應上調九九九九足金飾金賣出價，部分投資者轉向購入實金條保值。',
+            source: '香港電台財經',
+            pubDate: minsAgo(70),
+            link: 'https://news.rthk.hk/rthk/ch/'
+          },
+          {
+            title: '本港最新失業率維持3.0%低位 零售及旅遊相關行業就業人數持續錄得增長',
+            summary: '政府統計處公布最新勞動人口統計數字，經季節性調整的失業率維持在3.0%的穩健水平，就業不足率亦維持不變。受惠於訪港旅客人次穩步回升，住宿及膳食服務業職位空缺按月增加。',
+            source: '明報即時經濟',
+            pubDate: minsAgo(110),
+            link: 'https://news.mingpao.com/'
+          }
+        ]
+      };
+    }
+
+    // ==========================================
+    // 5. 主題、字體與分類分頁控制
+    // ==========================================
+    function applyTheme(dark) {
+      state.isDark = Boolean(dark);
+      const htmlEl = document.documentElement;
+      const sunIcon = document.getElementById('icon-sun');
+      const moonIcon = document.getElementById('icon-moon');
+
+      if (state.isDark) {
+        htmlEl.classList.add('dark');
+        if (sunIcon) sunIcon.classList.remove('hidden');
+        if (moonIcon) moonIcon.classList.add('hidden');
+      } else {
+        htmlEl.classList.remove('dark');
+        if (sunIcon) sunIcon.classList.add('hidden');
+        if (moonIcon) moonIcon.classList.remove('hidden');
+      }
+
+      safeStorage.setItem(STORAGE_KEYS.THEME, state.isDark ? 'dark' : 'light');
+    }
+
+    function applyFontSize(large) {
+      state.isLargeFont = Boolean(large);
+      const htmlEl = document.documentElement;
+      const fontLabel = document.getElementById('font-label');
+
+      if (state.isLargeFont) {
+        htmlEl.classList.add('font-large');
+        if (fontLabel) fontLabel.textContent = '大字體';
+      } else {
+        htmlEl.classList.remove('font-large');
+        if (fontLabel) fontLabel.textContent = '標準字';
+      }
+
+      safeStorage.setItem(STORAGE_KEYS.FONT_LARGE, state.isLargeFont ? '1' : '0');
+    }
+
+    function switchCategoryTab(tab) {
+      state.activeTab = tab || 'all';
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        const isCurrent = btn.getAttribute('data-tab') === state.activeTab;
+        btn.setAttribute('aria-selected', isCurrent ? 'true' : 'false');
+        if (isCurrent) {
+          btn.className = 'tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-extrabold transition active:scale-95 bg-blue-600 text-white shadow-sm cursor-pointer';
+        } else {
+          btn.className = 'tab-btn py-2.5 px-2 rounded-xl text-xs sm:text-sm font-bold transition active:scale-95 bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-300/70 cursor-pointer';
+        }
+      });
+
+      document.querySelectorAll('[data-category-section]').forEach((sec) => {
+        const secCat = sec.getAttribute('data-category-section');
+        if (state.activeTab === 'all' || state.activeTab === secCat) {
+          sec.classList.remove('hidden');
+        } else {
+          sec.classList.add('hidden');
+        }
+      });
+    }
+
+    // ==========================================
+    // 6. 新聞「重要性評分」與去重排序引擎
+    // ==========================================
+    const CATEGORY_KEYWORDS = {
+      local: [
+        { words: ['突發', '火警', '三級火', '死亡', '嚴重意外', '停駛', '封路', '黑雨', '八號', '風球', '警告'], weight: 18, label: '突發/緊急事故' },
+        { words: ['特首', '政府', '立法會', '施政', '政策', '預算案', '醫管局', '港鐵', '房委會', '海關', '警方', '拘捕'], weight: 12, label: '重大民生/政策' },
+        { words: ['機場', '口岸', '通關', '消委會', '天文台', '學校', '公屋', '居屋'], weight: 8, label: '社會高度關注' }
+      ],
+      ent: [
+        { words: ['金像獎', '紅館', '演唱會', '啟德', '影帝', '影后', '天王', '天后', '頒獎禮', '逝世', '婚訊', '離婚'], weight: 16, label: '娛樂圈重磅焦點' },
+        { words: ['首映', '票房', '收視', '女團', '男團', '巡迴', '專輯', 'TVB', 'ViuTV', 'MIRROR'], weight: 10, label: '熱門影視音樂' },
+        { words: ['慈善', '專訪', '復出', '破紀錄'], weight: 6, label: '焦點動態' }
+      ],
+      finance: [
+        { words: ['恒指', '恒生指數', '暴跌', '急升', '聯儲局', '減息', '加息', '金管局', '港交所', 'IPO', '停牌'], weight: 18, label: '市場重大波動/政策' },
+        { words: ['業績', '盈利', '併購', '北水', '成交', '樓價', '失業率', '通脹', '匯率', '金價'], weight: 12, label: '核心宏觀經濟' },
+        { words: ['銀行', '科技股', '內房', '派息', '回購'], weight: 8, label: '焦點板塊' }
+      ]
+    };
+
+    function computeImportanceScore(item, allItemsInCat, category) {
+      let score = 55;
+      const reasons = [];
+      const title = item.title || '';
+      const fullText = `${title} ${item.summary || ''}`;
+
+      const tokens = title.replace(/[^\u4e00-\u9fa5a-zA-Z0-9]/g, '').match(/[\u4e00-\u9fa5]{2,4}/g) || [];
+      let crossMediaMatches = 0;
+      const matchedSources = new Set([item.source]);
+
+      for (const other of allItemsInCat) {
+        if (other === item || matchedSources.has(other.source)) continue;
+        let overlap = 0;
+        for (const tk of tokens) {
+          if (other.title && other.title.includes(tk)) overlap++;
+        }
+        if (overlap >= 2) {
+          crossMediaMatches++;
+          matchedSources.add(other.source);
+        }
+      }
+
+      if (crossMediaMatches > 0) {
+        const bonus = Math.min(20, crossMediaMatches * 10);
+        score += bonus;
+        reasons.push(`多間媒體同步報道 (+${bonus})`);
+      }
+
+      const rules = CATEGORY_KEYWORDS[category] || [];
+      let kwBonus = 0;
+      for (const rule of rules) {
+        if (rule.words.some((w) => fullText.includes(w))) {
+          kwBonus += rule.weight;
+          if (!reasons.includes(rule.label)) reasons.push(rule.label);
+        }
+      }
+      score += Math.min(24, kwBonus);
+
+      const pubTime = new Date(item.pubDate).getTime();
+      if (!isNaN(pubTime)) {
+        const ageHours = Math.max(0, (Date.now() - pubTime) / 3600000);
+        if (ageHours <= 1) {
+          score += 10;
+          reasons.push('1小時內最新消息');
+        } else if (ageHours <= 3) {
+          score += 6;
+          reasons.push('近期熱點');
+        } else if (ageHours <= 8) {
+          score += 2;
+        } else {
+          score -= Math.min(10, Math.floor(ageHours / 4));
+        }
+      }
+
+      if ((item.summary || '').length >= 45) {
+        score += 3;
+      }
+
+      if (reasons.length === 0) reasons.push('編輯部精選要聞');
+      return {
+        score: Math.min(99, Math.max(40, Math.round(score))),
+        reasons
+      };
+    }
+
+    function rankAndSelectNews(rawItems, category, limit) {
+      const unique = [];
+      const seenTitles = [];
+
+      for (const raw of rawItems) {
+        const cleanTitle = stripHtml(raw.title);
+        if (!cleanTitle || cleanTitle.length < 6) continue;
+
+        const isDup = seenTitles.some((existing) => {
+          if (existing === cleanTitle) return true;
+          const prefixA = existing.slice(0, 10);
+          const prefixB = cleanTitle.slice(0, 10);
+          return prefixA.length >= 8 && prefixA === prefixB;
+        });
+
+        if (!isDup) {
+          seenTitles.push(cleanTitle);
+          const cleanSummary = stripHtml(raw.summary || raw.description || raw.content) || '點擊「前往原文」閱讀完整報道內容。';
+          unique.push({
+            id: `${category}-${unique.length}-${Math.random().toString(36).slice(2, 7)}`,
+            category,
+            title: cleanTitle,
+            summary: cleanSummary,
+            source: raw.source || '香港媒體',
+            pubDate: raw.pubDate || new Date().toISOString(),
+            link: raw.link || 'https://news.rthk.hk/'
+          });
+        }
+      }
+
+      const scored = unique.map((item) => {
+        const { score, reasons } = computeImportanceScore(item, unique, category);
+        return { ...item, score, reasons };
+      });
+
+      scored.sort((a, b) => b.score - a.score);
+      return scored.slice(0, limit).map((item, idx) => ({
+        ...item,
+        rank: idx + 1
+      }));
+    }
+
+    // ==========================================
+    // 7. 資料串接模組（天文台、運輸署 XML + 代理 + RTHK、RSS2JSON）
+    // ==========================================
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 5500) {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        clearTimeout(id);
+        return response;
+      } catch (err) {
+        clearTimeout(id);
+        throw err;
+      }
+    }
+
+    function getWeatherVisualByIcon(iconId) {
+      const id = Number(iconId);
+      const map = {
+        50: { desc: '陽光充沛', emoji: '☀️' },
+        51: { desc: '間有陽光', emoji: '🌤️' },
+        52: { desc: '短暫陽光', emoji: '⛅' },
+        53: { desc: '間有陽光幾陣驟雨', emoji: '🌦️' },
+        54: { desc: '短暫陽光有驟雨', emoji: '🌦️' },
+        60: { desc: '多雲', emoji: '☁️' },
+        61: { desc: '密雲', emoji: '☁️' },
+        62: { desc: '微雨', emoji: '🌧️' },
+        63: { desc: '雨', emoji: '🌧️' },
+        64: { desc: '大雨', emoji: '⛈️' },
+        65: { desc: '雷暴', emoji: '⛈️' },
+        70: { desc: '天色良好', emoji: '🌙' },
+        71: { desc: '天色良好', emoji: '🌙' },
+        72: { desc: '天色良好', emoji: '🌙' },
+        73: { desc: '天色良好', emoji: '🌙' },
+        74: { desc: '天色良好', emoji: '🌙' },
+        75: { desc: '天色良好', emoji: '🌙' },
+        76: { desc: '大致多雲', emoji: '☁️' },
+        77: { desc: '天色大致良好', emoji: '🌤️' },
+        80: { desc: '大風', emoji: '💨' },
+        81: { desc: '乾燥', emoji: '🌤️' },
+        82: { desc: '潮濕', emoji: '💧' },
+        83: { desc: '霧', emoji: '🌫️' },
+        84: { desc: '薄霧', emoji: '🌫️' },
+        85: { desc: '煙霞', emoji: '🌫️' },
+        90: { desc: '炎熱', emoji: '🌡️' },
+        91: { desc: '溫暖', emoji: '🌤️' },
+        92: { desc: '清涼', emoji: '🍃' },
+        93: { desc: '寒冷', emoji: '❄️' }
+      };
+      return map[id] || { desc: '實時天氣狀況', emoji: '🌤️' };
+    }
+
+    async function loadWeatherData() {
+      try {
+        const [rhrRes, warnRes] = await Promise.all([
+          fetchWithTimeout(API_ENDPOINTS.HKO_RHRREAD),
+          fetchWithTimeout(API_ENDPOINTS.HKO_WARNSUM)
+        ]);
+        if (!rhrRes.ok) throw new Error('HKO API error');
+
+        const rhr = await rhrRes.json();
+        const warnJson = warnRes.ok ? await warnRes.json() : {};
+
+        const tempList = rhr.temperature?.data || [];
+        const hkoStation = tempList.find((s) => s.place === '香港天文台') || tempList[0];
+        const tempVal = hkoStation ? hkoStation.value : '--';
+
+        const humList = rhr.humidity?.data || [];
+        const humVal = humList[0] ? humList[0].value : '--';
+
+        const iconId = Array.isArray(rhr.icon) && rhr.icon.length > 0 ? rhr.icon[0] : 51;
+        const visual = getWeatherVisualByIcon(iconId);
+
+        const uvData = rhr.uvindex?.data?.[0];
+        const uvText = uvData ? `${uvData.value}（${uvData.desc}）` : '不適用（夜間/無數據）';
+
+        const warnings = [];
+        if (warnJson && typeof warnJson === 'object') {
+          Object.values(warnJson).forEach((w) => {
+            if (w && w.name && w.actionCode !== 'CANCEL') {
+              warnings.push({
+                name: w.name,
+                code: w.code || '',
+                type: w.type || w.name,
+                issueTime: w.issueTime || ''
+              });
+            }
+          });
+        }
+
+        const weatherObj = {
+          temp: tempVal,
+          humidity: humVal,
+          iconId,
+          desc: visual.desc,
+          emoji: visual.emoji,
+          uvIndex: uvText,
+          updateTime: rhr.updateTime || new Date().toISOString(),
+          stations: tempList,
+          warnings,
+          isLive: true
+        };
+
+        safeStorage.setItem(STORAGE_KEYS.CACHE_WEATHER, JSON.stringify(weatherObj));
+        return weatherObj;
+      } catch (err) {
+        const cached = safeStorage.getItem(STORAGE_KEYS.CACHE_WEATHER);
+        if (cached) {
+          try {
+            return JSON.parse(cached);
+          } catch (e) {}
+        }
+        return { ...getFallbackData().weather, isLive: false };
+      }
+    }
+
+    function parseTransportDeptXml(xmlText) {
+      if (!xmlText || typeof xmlText !== 'string') return [];
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
+      if (xmlDoc.querySelector('parsererror')) return [];
+
+      const msgNodes = Array.from(xmlDoc.querySelectorAll('message'));
+      if (msgNodes.length === 0) return [];
+
+      return msgNodes.slice(0, 15).map((node, idx) => {
+        const chinText = stripHtml(node.querySelector('ChinText')?.textContent || '');
+        const chinShort = stripHtml(node.querySelector('ChinShort')?.textContent || '');
+        const refDate = (node.querySelector('ReferenceDate')?.textContent || '').trim() || new Date().toISOString();
+        const status = (node.querySelector('CurrentStatus')?.textContent || '').trim();
+
+        const fullMsg = chinText || chinShort || '運輸署特別交通通告';
+        const isCleared = /已解封|重開|恢復正常|現已重開|清理完畢/.test(fullMsg) || status === '2';
+        const shortTitle = chinShort || (fullMsg.length > 36 ? fullMsg.slice(0, 36) + '...' : fullMsg);
+
+        return {
+          id: `td-${idx}-${Date.now()}`,
+          category: '特別交通',
+          isCleared,
+          isBreaking: false,
+          title: isCleared ? `【已解封】${shortTitle}` : `【交通受阻】${shortTitle}`,
+          summary: fullMsg,
+          source: '香港運輸署',
+          pubDate: refDate,
+          link: 'https://www.td.gov.hk/tc/special_news/spnews.htm',
+          score: isCleared ? 80 : 97,
+          reasons: ['香港運輸署官方即時通報', isCleared ? '道路重開狀態' : '現場交通受阻提示']
+        };
+      });
+    }
+
+    async function fetchRthkBreakingTrafficItems() {
+      const urgentRegex = /(交通|封路|意外|港鐵|巴士|隧道|突發|火警|警告|停駛|延誤|擠塞|撞車|爆水管)/;
+      const rssUrl = `${API_ENDPOINTS.RTHK_LOCAL_RSS}?_t=${Date.now()}`;
+      let rawItems = [];
+
+      try {
+        const res = await fetchWithTimeout(`${API_ENDPOINTS.RSS2JSON}${encodeURIComponent(rssUrl)}`, { cache: 'no-store' }, 5000);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status === 'ok' && Array.isArray(data.items)) {
+            rawItems = data.items.map((it) => ({
+              title: stripHtml(it.title),
+              summary: stripHtml(it.description || it.content || it.title),
+              pubDate: it.pubDate || new Date().toISOString(),
+              link: it.link || 'https://news.rthk.hk/rthk/ch/'
+            }));
+          }
+        }
+      } catch (e) {}
+
+      if (rawItems.length === 0) {
+        try {
+          const res = await fetchWithTimeout(`${API_ENDPOINTS.ALLORIGINS_RAW}${encodeURIComponent(rssUrl)}`, { cache: 'no-store' }, 5000);
+          if (res.ok) {
+            const xmlText = await res.text();
+            const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+            const items = Array.from(doc.querySelectorAll('item'));
+            rawItems = items.map((node) => ({
+              title: stripHtml(node.querySelector('title')?.textContent || ''),
+              summary: stripHtml(node.querySelector('description')?.textContent || node.querySelector('title')?.textContent || ''),
+              pubDate: (node.querySelector('pubDate')?.textContent || '').trim() || new Date().toISOString(),
+              link: (node.querySelector('link')?.textContent || '').trim() || 'https://news.rthk.hk/rthk/ch/'
+            }));
+          }
+        } catch (e) {}
+      }
+
+      if (rawItems.length === 0) return [];
+
+      const matched = rawItems.filter((it) => urgentRegex.test(`${it.title} ${it.summary}`));
+      const selected = matched.length > 0 ? matched.slice(0, 5) : rawItems.slice(0, 2);
+
+      return selected.map((it, idx) => {
+        const isCleared = /已解封|恢復正常|重開|取消/.test(`${it.title} ${it.summary}`);
+        return {
+          id: `rthk-bk-${idx}-${Date.now()}`,
+          category: '特別交通',
+          isCleared,
+          isBreaking: true,
+          title: `【即時突發】${it.title}`,
+          summary: it.summary.length > 18 ? it.summary : it.title,
+          source: '香港電台 RTHK 即時',
+          pubDate: it.pubDate,
+          link: it.link,
+          score: 94 - idx,
+          reasons: ['RTHK 即時新聞快訊', '突發／交通關鍵詞匹配']
+        };
+      });
+    }
+
+    async function fetchSpecialTrafficAndBreaking() {
+      const bustUrl = `${API_ENDPOINTS.TD_TRAFFIC_XML}?_t=${Date.now()}`;
+      const tdCandidates = [
+        { label: '運輸署直連', url: bustUrl },
+        { label: '運輸署代理A', url: `${API_ENDPOINTS.ALLORIGINS_RAW}${encodeURIComponent(bustUrl)}` },
+        { label: '運輸署代理B', url: `${API_ENDPOINTS.CORSPROXY_IO}${encodeURIComponent(bustUrl)}` }
+      ];
+
+      let tdItems = [];
+      let tdConnected = false;
+
+      const rthkPromise = fetchRthkBreakingTrafficItems();
+
+      for (const candidate of tdCandidates) {
+        try {
+          const res = await fetchWithTimeout(candidate.url, { cache: 'no-store' }, 5000);
+          if (!res.ok) continue;
+          const xmlText = await res.text();
+          if (xmlText && (xmlText.includes('<SpecialTrafficNews') || xmlText.includes('<message>'))) {
+            tdConnected = true;
+            tdItems = parseTransportDeptXml(xmlText);
+            break;
+          }
+        } catch (e) {}
+      }
+
+      const rthkItems = await rthkPromise;
+      const merged = [];
+      const seenPrefixes = new Set();
+
+      [...tdItems, ...rthkItems].forEach((item) => {
+        const key = (item.summary || item.title).replace(/【[^】]+】/g, '').slice(0, 14);
+        if (key && !seenPrefixes.has(key)) {
+          seenPrefixes.add(key);
+          merged.push(item);
+        }
+      });
+
+      const exactParts = formatExactHKTime(new Date()).split(' ');
+      const nowTimeStr = exactParts[1] || formatExactHKTime(new Date());
+
+      if (merged.length > 0) {
+        merged.sort((a, b) => Number(a.isCleared) - Number(b.isCleared));
+        state.trafficSyncInfo = {
+          isLive: true,
+          sourceLabel: tdConnected && rthkItems.length > 0
+            ? `即時連線更新 · ${nowTimeStr}`
+            : tdConnected
+              ? `運輸署即時同步 · ${nowTimeStr}`
+              : `港台即時快訊同步 · ${nowTimeStr}`,
+          updatedAt: Date.now()
+        };
+        safeStorage.setItem(STORAGE_KEYS.CACHE_TRAFFIC, JSON.stringify(merged));
+        return merged;
+      }
+
+      const cached = safeStorage.getItem(STORAGE_KEYS.CACHE_TRAFFIC);
+      if (cached) {
+        try {
+          const parsedCache = JSON.parse(cached);
+          if (Array.isArray(parsedCache) && parsedCache.length > 0) {
+            state.trafficSyncInfo = {
+              isLive: tdConnected,
+              sourceLabel: tdConnected ? `即時連線（目前無新增事故）· ${nowTimeStr}` : `已載入快取 · ${nowTimeStr}`,
+              updatedAt: Date.now()
+            };
+            return parsedCache;
+          }
+        } catch (e) {}
+      }
+
+      state.trafficSyncInfo = {
+        isLive: false,
+        sourceLabel: `已載入備援快訊 · ${nowTimeStr}`,
+        updatedAt: Date.now()
+      };
+      return getFallbackData().traffic;
+    }
+
+    async function fetchCategoryNews(category, limit) {
+      const feeds = RSS_FEEDS[category] || [];
+      const collected = [];
+      let liveSuccess = false;
+
+      const requests = feeds.map(async (feed) => {
+        try {
+          const apiUrl = `${API_ENDPOINTS.RSS2JSON}${encodeURIComponent(feed.url)}`;
+          const res = await fetchWithTimeout(apiUrl, {}, 5500);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.status === 'ok' && Array.isArray(data.items) && data.items.length > 0) {
+            liveSuccess = true;
+            data.items.forEach((item) => {
+              collected.push({
+                title: item.title,
+                summary: item.description || item.content,
+                source: feed.source,
+                pubDate: item.pubDate,
+                link: item.link
+              });
+            });
+          }
+        } catch (e) {}
+      });
+
+      await Promise.all(requests);
+
+      const fallback = getFallbackData()[category] || [];
+      if (collected.length < limit) {
+        fallback.forEach((fb) => collected.push(fb));
+      }
+
+      const ranked = rankAndSelectNews(collected, category, limit);
+      return { items: ranked, liveSuccess };
+    }
+
+    // ==========================================
+    // 8. UI 渲染與全量／區塊資料刷新函式
+    // ==========================================
+    function renderWeather(weather) {
+      state.weatherData = weather;
+      const tempEl = document.getElementById('weather-temp');
+      const humEl = document.getElementById('weather-humidity');
+      const descEl = document.getElementById('weather-desc');
+      const emojiEl = document.getElementById('weather-emoji');
+      const warnBar = document.getElementById('weather-warnings-bar');
+
+      if (tempEl) tempEl.textContent = `${weather.temp}°C`;
+      if (humEl) humEl.textContent = `濕度 ${weather.humidity}%`;
+      if (descEl) descEl.textContent = weather.desc || '實時天氣';
+
+      const visual = getWeatherVisualByIcon(weather.iconId);
+      if (emojiEl) emojiEl.textContent = weather.emoji || visual.emoji;
+
+      if (warnBar) {
+        if (weather.warnings && weather.warnings.length > 0) {
+          warnBar.innerHTML = weather.warnings.map((w) => `
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 text-[11px] font-extrabold shadow-xs">
+              ⚠️ ${escapeHtml(w.type || w.name)}
+            </span>
+          `).join('');
+        } else {
+          warnBar.innerHTML = `<span class="text-xs text-emerald-300 font-medium">✓ 目前無生效天氣警告</span>`;
+        }
+      }
+    }
+
+    function renderTraffic() {
+      const container = document.getElementById('traffic-list');
+      const countBadge = document.getElementById('traffic-count-badge');
+      const toggleBtn = document.getElementById('btn-toggle-traffic');
+      const syncBadge = document.getElementById('traffic-sync-badge');
+      if (!container || !countBadge || !toggleBtn) return;
+
+      const items = state.trafficItems || [];
+      countBadge.textContent = items.length;
+
+      if (syncBadge && state.trafficSyncInfo) {
+        if (state.trafficSyncInfo.isLive) {
+          syncBadge.className = 'inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-700/50';
+          syncBadge.textContent = `● ${state.trafficSyncInfo.sourceLabel}`;
+        } else {
+          syncBadge.className = 'inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-200/70 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200';
+          syncBadge.textContent = `○ ${state.trafficSyncInfo.sourceLabel}`;
+        }
+      }
+
+      if (items.length === 0) {
+        container.innerHTML = `<div class="text-xs text-amber-900 dark:text-amber-200 py-1">目前路面交通大致暢通，無特別事故通報。</div>`;
+        toggleBtn.classList.add('hidden');
+        return;
+      }
+
+      toggleBtn.classList.toggle('hidden', items.length <= 1);
+      toggleBtn.textContent = state.trafficExpanded ? '收合快訊' : `展開全部 (${items.length})`;
+
+      const visibleItems = state.trafficExpanded ? items : items.slice(0, 1);
+      container.innerHTML = visibleItems.map((item, idx) => {
+        const badgeStyle = item.isCleared
+          ? 'bg-emerald-600 text-white'
+          : item.isBreaking
+            ? 'bg-orange-600 text-white'
+            : 'bg-red-600 text-white';
+        const badgeText = item.isCleared
+          ? '已解封'
+          : item.isBreaking
+            ? '突發快訊'
+            : '受阻/封路';
+
+        return `
+          <div data-action="open-detail" data-cat="traffic" data-idx="${idx}" role="button" tabindex="0"
+            class="bg-white/95 dark:bg-slate-900/95 border border-amber-200 dark:border-amber-800/60 hover:border-amber-400 rounded-xl p-3 flex items-start justify-between gap-2.5 shadow-2xs cursor-pointer transition">
+            <div class="min-w-0 flex-1 pointer-events-none">
+              <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold ${badgeStyle}">${badgeText}</span>
+                <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300">${escapeHtml(item.source || '香港運輸署')}</span>
+                <span class="text-[11px] text-slate-400">•</span>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400 font-medium">${escapeHtml(formatRelativeTime(item.pubDate))}</span>
+              </div>
+              <p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-slate-100 line-clamp-2 leading-snug">
+                ${escapeHtml(item.summary)}
+              </p>
+            </div>
+            <button type="button" data-action="open-detail" data-cat="traffic" data-idx="${idx}"
+              class="shrink-0 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold transition active:scale-95 cursor-pointer">
+              查看詳情
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderNewsList(category, containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      const items = state.news[category] || [];
+
+      const rankColors = {
+        local: 'bg-blue-600 text-white',
+        ent: 'bg-fuchsia-600 text-white',
+        finance: 'bg-emerald-600 text-white'
+      };
+
+      container.innerHTML = items.map((item, idx) => {
+        const isTop3 = item.rank <= 3;
+        const badgeCls = isTop3
+          ? (rankColors[category] || 'bg-blue-600 text-white')
+          : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300';
+
+        return `
+          <article data-action="open-detail" data-cat="${category}" data-idx="${idx}" role="button" tabindex="0"
+            class="bg-white dark:bg-slate-800/80 border border-slate-200/90 dark:border-slate-700/80 hover:border-blue-400 dark:hover:border-blue-500 rounded-2xl p-4 shadow-xs transition cursor-pointer">
+            <div class="flex items-center justify-between gap-2 mb-2 pointer-events-none">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded-lg text-xs font-black ${badgeCls}">
+                  TOP ${item.rank}
+                </span>
+                <span class="text-xs font-bold text-slate-600 dark:text-slate-300">
+                  ${escapeHtml(item.source)}
+                </span>
+                <span class="text-xs text-slate-400">•</span>
+                <span class="text-xs text-slate-500 dark:text-slate-400">
+                  ${escapeHtml(formatRelativeTime(item.pubDate))}
+                </span>
+              </div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300">
+                熱度 ${item.score}
+              </span>
+            </div>
+
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-snug mb-1.5 pointer-events-none">
+              ${escapeHtml(item.title)}
+            </h3>
+
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed mb-3 pointer-events-none">
+              ${escapeHtml(item.summary)}
+            </p>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+              <span class="text-[11px] text-blue-600 dark:text-blue-400 font-semibold truncate pointer-events-none">
+                ${escapeHtml((item.reasons && item.reasons[0]) || '焦點精選')}
+              </span>
+              <button type="button" data-action="open-detail" data-cat="${category}" data-idx="${idx}"
+                class="shrink-0 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500 text-white text-xs font-extrabold transition active:scale-95 cursor-pointer">
+                查看詳情
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    async function refreshTrafficOnly(isManual = false) {
+      if (state.isTrafficLoading) return;
+      state.isTrafficLoading = true;
+      const miniIcon = document.getElementById('traffic-refresh-icon');
+      if (miniIcon) miniIcon.classList.add('animate-spin-fast');
+
+      try {
+        const latestTraffic = await fetchSpecialTrafficAndBreaking();
+        state.trafficItems = latestTraffic;
+        renderTraffic();
+        if (isManual) {
+          showToast(`✓ 特別交通及突發快訊已更新（共 ${latestTraffic.length} 則）`);
+        }
+      } catch (err) {
+        if (isManual) showToast('特別交通快訊更新完成');
+      } finally {
+        state.isTrafficLoading = false;
+        if (miniIcon) miniIcon.classList.remove('animate-spin-fast');
+      }
+    }
+
+    async function refreshAllData(isManual = false) {
+      if (state.isLoading) return;
+      state.isLoading = true;
+
+      const refreshIcon = document.getElementById('refresh-icon');
+      const statusText = document.getElementById('last-updated-text');
+      const modeBadge = document.getElementById('data-mode-badge');
+      if (refreshIcon) refreshIcon.classList.add('animate-spin-fast');
+      if (statusText) statusText.textContent = '正在向天文台、運輸署及新聞媒體同步...';
+
+      // 先立即渲染備援或快取內容，確保 0 秒白屏、畫面瞬間完整呈現
+      if (!state.weatherData) {
+        const fb = getFallbackData();
+        renderWeather(fb.weather);
+        state.trafficItems = fb.traffic;
+        state.trafficSyncInfo = { isLive: false, sourceLabel: '正在同步即時快訊...', updatedAt: Date.now() };
+        renderTraffic();
+        state.news.local = rankAndSelectNews(fb.local, 'local', 10);
+        state.news.ent = rankAndSelectNews(fb.ent, 'ent', 8);
+        state.news.finance = rankAndSelectNews(fb.finance, 'finance', 5);
+        renderNewsList('local', 'list-local');
+        renderNewsList('ent', 'list-ent');
+        renderNewsList('finance', 'list-finance');
+      }
+
+      try {
+        const [weather, traffic, localRes, entRes, financeRes] = await Promise.all([
+          loadWeatherData(),
+          fetchSpecialTrafficAndBreaking(),
+          fetchCategoryNews('local', 10),
+          fetchCategoryNews('ent', 8),
+          fetchCategoryNews('finance', 5)
+        ]);
+
+        renderWeather(weather);
+        state.trafficItems = traffic;
+        renderTraffic();
+
+        state.news.local = localRes.items;
+        state.news.ent = entRes.items;
+        state.news.finance = financeRes.items;
+
+        renderNewsList('local', 'list-local');
+        renderNewsList('ent', 'list-ent');
+        renderNewsList('finance', 'list-finance');
+
+        const anyLive = weather.isLive || state.trafficSyncInfo.isLive || localRes.liveSuccess || entRes.liveSuccess || financeRes.liveSuccess;
+        const nowStr = formatExactHKTime(new Date());
+
+        if (statusText) {
+          statusText.textContent = `最後更新：${nowStr}`;
+        }
+        if (modeBadge) {
+          if (anyLive) {
+            modeBadge.textContent = '官方及新聞即時同步';
+            modeBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-medium';
+          } else {
+            modeBadge.textContent = '離線精選模式';
+            modeBadge.className = 'px-2 py-0.5 rounded-full bg-amber-500/25 text-amber-200 font-medium';
+          }
+        }
+
+        if (isManual) {
+          showToast('✓ 已完成最新天氣、交通與新聞同步');
+        }
+      } catch (err) {
+        if (statusText) statusText.textContent = `已顯示精選資訊（${formatExactHKTime(new Date())}）`;
+      } finally {
+        state.isLoading = false;
+        if (refreshIcon) refreshIcon.classList.remove('animate-spin-fast');
+      }
+    }
+
+    // ==========================================
+    // 9. 詳情抽屜與天氣抽屜互動邏輯
+    // ==========================================
+    function openDetailModal(list, index) {
+      try {
+        if (!Array.isArray(list) || index < 0 || index >= list.length || !list[index]) return;
+        state.modalList = list;
+        state.modalIndex = index;
+        updateDetailModalContent();
+
+        closeWeatherModal();
+
+        const modal = document.getElementById('detail-modal');
+        if (modal) {
+          modal.classList.remove('hidden');
+          document.body.style.overflow = 'hidden';
+        }
+      } catch (err) {
+        console.error('開啟詳情視窗失敗:', err);
+      }
+    }
+
+    function updateDetailModalContent() {
+      const item = state.modalList[state.modalIndex];
+      if (!item) return;
+
+      const catNames = {
+        local: '焦點港聞',
+        ent: '娛樂熱話',
+        finance: '財經要聞',
+        '特別交通': '特別交通'
+      };
+
+      const catBadge = document.getElementById('modal-category-badge');
+      const rankBadge = document.getElementById('modal-rank-badge');
+      const titleEl = document.getElementById('modal-title');
+      const sourceEl = document.getElementById('modal-source');
+      const timeEl = document.getElementById('modal-time');
+      const scoreNumEl = document.getElementById('modal-score-num');
+      const reasonsEl = document.getElementById('modal-score-reasons');
+      const contentEl = document.getElementById('modal-content');
+      const linkBtn = document.getElementById('btn-ext-link');
+      const copyTextEl = document.getElementById('copy-btn-text');
+      const prevBtn = document.getElementById('btn-prev-news');
+      const nextBtn = document.getElementById('btn-next-news');
+
+      if (catBadge) catBadge.textContent = catNames[item.category] || item.category;
+      if (rankBadge) rankBadge.textContent = item.rank ? `TOP ${item.rank}` : '即時通報';
+      if (titleEl) titleEl.textContent = item.title;
+      if (sourceEl) sourceEl.textContent = item.source;
+      if (timeEl) timeEl.textContent = `${formatExactHKTime(item.pubDate)}（${formatRelativeTime(item.pubDate)}）`;
+      if (scoreNumEl) scoreNumEl.textContent = item.score || 90;
+
+      if (reasonsEl) {
+        reasonsEl.innerHTML = (item.reasons || ['重要新聞']).map((r) => `
+          <span class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 text-blue-800 dark:text-blue-200 text-[11px] font-bold border border-blue-200/70 dark:border-blue-700/60">
+            ✓ ${escapeHtml(r)}
+          </span>
+        `).join('');
+      }
+
+      if (contentEl) contentEl.textContent = item.summary;
+      if (linkBtn) linkBtn.href = item.link || '#';
+      if (copyTextEl) copyTextEl.textContent = '複製摘要';
+      if (prevBtn) prevBtn.disabled = state.modalIndex <= 0;
+      if (nextBtn) nextBtn.disabled = state.modalIndex >= state.modalList.length - 1;
+    }
+
+    function closeDetailModal() {
+      const modal = document.getElementById('detail-modal');
+      if (modal) modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function openWeatherModal() {
+      try {
+        const w = state.weatherData || getFallbackData().weather;
+        if (!w) return;
+
+        closeDetailModal();
+
+        const warnBox = document.getElementById('weather-modal-warnings');
+        if (warnBox) {
+          if (w.warnings && w.warnings.length > 0) {
+            warnBox.innerHTML = w.warnings.map((item) => `
+              <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-100">
+                <div class="font-extrabold text-sm">⚠️ ${escapeHtml(item.type || item.name)}</div>
+                <div class="text-xs text-amber-800 dark:text-amber-300 mt-0.5">生效狀態：香港天文台現正生效</div>
+              </div>
+            `).join('');
+          } else {
+            warnBox.innerHTML = `
+              <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-bold">
+                ✓ 香港天文台目前沒有發出任何天氣警告信號。
+              </div>
+            `;
+          }
+        }
+
+        const extraBox = document.getElementById('weather-modal-extra');
+        if (extraBox) {
+          extraBox.innerHTML = `
+            <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+              <div class="text-xs text-slate-500 dark:text-slate-400">天文台總部氣溫 / 濕度</div>
+              <div class="text-base font-black text-slate-900 dark:text-white mt-0.5">${escapeHtml(w.temp)}°C / ${escapeHtml(w.humidity)}%</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800">
+              <div class="text-xs text-slate-500 dark:text-slate-400">紫外線指數</div>
+              <div class="text-base font-black text-slate-900 dark:text-white mt-0.5">${escapeHtml(w.uvIndex)}</div>
+            </div>
+          `;
+        }
+
+        const stationsBox = document.getElementById('weather-modal-stations');
+        if (stationsBox) {
+          const stations = w.stations || [];
+          stationsBox.innerHTML = stations.map((st) => `
+            <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700">
+              <span class="text-xs font-bold text-slate-700 dark:text-slate-300 truncate">${escapeHtml(st.place)}</span>
+              <span class="text-sm font-black text-blue-600 dark:text-blue-400">${escapeHtml(st.value)}°C</span>
+            </div>
+          `).join('');
+        }
+
+        const weatherModal = document.getElementById('weather-modal');
+        if (weatherModal) {
+          weatherModal.classList.remove('hidden');
+          document.body.style.overflow = 'hidden';
+        }
+      } catch (err) {
+        console.error('開啟天氣詳情失敗:', err);
+      }
+    }
+
+    function closeWeatherModal() {
+      const weatherModal = document.getElementById('weather-modal');
+      if (weatherModal) weatherModal.classList.add('hidden');
+      document.body.style.overflow = '';
+    }
+
+    function copyCurrentNewsSummary() {
+      const item = state.modalList[state.modalIndex];
+      if (!item) return;
+      const copyText = `【${item.source}】${item.title}\n${item.summary}\n原文連結：${item.link}`;
+
+      const textArea = document.createElement('textarea');
+      textArea.value = copyText;
+      textArea.setAttribute('readonly', '');
+      textArea.style.position = 'fixed';
+      textArea.style.left = '-9999px';
+      document.body.appendChild(textArea);
+      textArea.select();
+      textArea.setSelectionRange(0, 99999);
+
+      try {
+        const ok = document.execCommand('copy');
+        if (ok) {
+          const copyBtnText = document.getElementById('copy-btn-text');
+          if (copyBtnText) copyBtnText.textContent = '已複製 ✓';
+          showToast('✓ 已複製新聞標題與摘要至剪貼簿');
+        } else {
+          showToast('請長按內文手動選取複製');
+        }
+      } catch (err) {
+        showToast('請長按內文手動選取複製');
+      } finally {
+        document.body.removeChild(textArea);
+      }
+    }
+
+    // ==========================================
+    // 10. 全域統一事件處理器
+    // ==========================================
+    function handleActionTrigger(actionEl, e) {
+      const action = actionEl.getAttribute('data-action');
+      if (!action) return;
+
+      switch (action) {
+        case 'refresh-all':
+          e.preventDefault();
+          refreshAllData(true);
+          break;
+
+        case 'refresh-traffic':
+          e.preventDefault();
+          refreshTrafficOnly(true);
+          break;
+
+        case 'toggle-font':
+          e.preventDefault();
+          applyFontSize(!state.isLargeFont);
+          showToast(state.isLargeFont ? '已切換為「大字體」閱讀模式' : '已切換為「標準字」模式');
+          break;
+
+        case 'toggle-theme':
+          e.preventDefault();
+          applyTheme(!state.isDark);
+          showToast(state.isDark ? '已切換為深色護眼模式' : '已切換為淺色明亮模式');
+          break;
+
+        case 'open-weather':
+          e.preventDefault();
+          openWeatherModal();
+          break;
+
+        case 'close-weather':
+          e.preventDefault();
+          closeWeatherModal();
+          break;
+
+        case 'toggle-traffic':
+          e.preventDefault();
+          state.trafficExpanded = !state.trafficExpanded;
+          renderTraffic();
+          break;
+
+        case 'switch-tab': {
+          e.preventDefault();
+          const tab = actionEl.getAttribute('data-tab') || 'all';
+          switchCategoryTab(tab);
+          break;
+        }
+
+        case 'open-detail': {
+          e.preventDefault();
+          const cat = actionEl.getAttribute('data-cat');
+          const idx = Number(actionEl.getAttribute('data-idx'));
+          if (Number.isNaN(idx)) return;
+
+          if (cat === 'traffic') {
+            openDetailModal(state.trafficItems, idx);
+          } else if (state.news && Array.isArray(state.news[cat])) {
+            openDetailModal(state.news[cat], idx);
+          }
+          break;
+        }
+
+        case 'close-detail':
+          e.preventDefault();
+          closeDetailModal();
+          break;
+
+        case 'prev-news':
+          e.preventDefault();
+          if (state.modalIndex > 0) {
+            state.modalIndex--;
+            updateDetailModalContent();
+          }
+          break;
+
+        case 'next-news':
+          e.preventDefault();
+          if (state.modalIndex < state.modalList.length - 1) {
+            state.modalIndex++;
+            updateDetailModalContent();
+          }
+          break;
+
+        case 'copy-news':
+          e.preventDefault();
+          copyCurrentNewsSummary();
+          break;
+
+        case 'scroll-top':
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          break;
+
+        case 'bottom-nav': {
+          e.preventDefault();
+          const target = actionEl.getAttribute('data-target');
+          if (target === 'top') {
+            switchCategoryTab('all');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else {
+            switchCategoryTab('all');
+            const sec = document.getElementById(`section-${target}`);
+            if (sec) {
+              const yOffset = -64;
+              const y = sec.getBoundingClientRect().top + window.pageYOffset + yOffset;
+              window.scrollTo({ top: y, behavior: 'smooth' });
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    function initEventListeners() {
+      document.addEventListener('click', (e) => {
+        try {
+          const actionEl = e.target.closest('[data-action]');
+          if (actionEl) {
+            handleActionTrigger(actionEl, e);
+          }
+        } catch (err) {
+          console.error('點擊事件處理異常:', err);
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeDetailModal();
+          closeWeatherModal();
+          return;
+        }
+        if ((e.key === 'Enter' || e.key === ' ') && document.activeElement) {
+          const actionEl = document.activeElement.closest('[data-action]');
+          if (actionEl && actionEl.tagName !== 'BUTTON' && actionEl.tagName !== 'A') {
+            handleActionTrigger(actionEl, e);
+          }
+        }
+      });
+
+      const backTopBtn = document.getElementById('btn-scroll-top');
+      window.addEventListener('scroll', () => {
+        if (!backTopBtn) return;
+        if (window.scrollY > 300) {
+          backTopBtn.classList.remove('opacity-0', 'pointer-events-none');
+          backTopBtn.classList.add('opacity-100');
+        } else {
+          backTopBtn.classList.add('opacity-0', 'pointer-events-none');
+          backTopBtn.classList.remove('opacity-100');
+        }
+      }, { passive: true });
+    }
+
+    // ==========================================
+    // 11. 應用程式啟動進入點
+    // ==========================================
+    function bootstrapApp() {
+      try {
+        const savedTheme = safeStorage.getItem(STORAGE_KEYS.THEME);
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        applyTheme(savedTheme ? savedTheme === 'dark' : prefersDark);
+
+        const savedFontLarge = safeStorage.getItem(STORAGE_KEYS.FONT_LARGE) === '1';
+        applyFontSize(savedFontLarge);
+      } catch (e) {
+        applyTheme(false);
+        applyFontSize(false);
+      }
+
+      updateHKClock();
+      initEventListeners();
+      refreshAllData(false);
+
+      // 每 3 分鐘自動背景同步最新特別交通及突發快訊
+      setInterval(() => {
+        refreshTrafficOnly(false);
+      }, 3 * 60 * 1000);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootstrapApp);
+    } else {
+      bootstrapApp();
+    }
+  </script>
+</body>
+</html>
